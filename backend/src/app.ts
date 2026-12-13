@@ -9,22 +9,20 @@ import transactionRoutes from "./routes/transaction.routes";
 
 const app = express();
 
+// Konfigurasi proxy untuk hosting Render
+app.set("trust proxy", 1);
+
 const allowedOrigins = (process.env.CORS_ORIGINS || "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-// HTTP security headers
 app.use(helmet());
 
-// CORS configuration
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Izinkan aplikasi native dan tools tanpa Origin.
-      if (!origin) {
-        return callback(null, true);
-      }
+      if (!origin) return callback(null, true);
 
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
@@ -37,10 +35,8 @@ app.use(
   })
 );
 
-// Batasi ukuran JSON request
 app.use(express.json({ limit: "10kb" }));
 
-// API routes
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/transactions", transactionRoutes);
