@@ -136,12 +136,20 @@ export function validateCreateTransaction(
     });
   }
 
-  if (!isValidAmount(body.amount)) {
-    return res.status(400).json({
-      success: false,
-      message: "Nominal harus berupa angka positif.",
-    });
+  function isValidAmount(value: unknown): boolean {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    value > 999999999999.99
+  ) {
+    return false;
   }
+
+  const rounded = Math.round(value * 100);
+
+  return Math.abs(value * 100 - rounded) < 0.000001;
+}
 
   if (!isValidCategory(body.category, body.type)) {
     return res.status(400).json({

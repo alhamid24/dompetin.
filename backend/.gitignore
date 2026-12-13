@@ -26,3 +26,15 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+# Environment and local configuration
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Coverage
+coverage/
+
+# Temporary files
+*.tmp
+*.temp

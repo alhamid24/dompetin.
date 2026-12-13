@@ -6,6 +6,7 @@ import {
   getTransactions,
   updateTransaction,
   deleteTransaction,
+  InvalidTransactionError,
 } from "../services/transaction.service";
 
 import type {
@@ -38,7 +39,17 @@ export async function create(
       data: transaction,
     });
   } catch (error) {
-    console.error("Create transaction error:", error);
+    if (error instanceof InvalidTransactionError) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error(
+      "Create transaction error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,
@@ -70,7 +81,10 @@ export async function getAll(
       data: transactions,
     });
   } catch (error) {
-    console.error("Get transactions error:", error);
+    console.error(
+      "Get transactions error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,
@@ -86,9 +100,10 @@ export async function update(
 ) {
   try {
     const userId = req.user?.id;
+
     const transactionId = Array.isArray(req.params.id)
-    ? req.params.id[0]
-    : req.params.id;
+      ? req.params.id[0]
+      : req.params.id;
 
     if (!userId) {
       return res.status(401).json({
@@ -125,7 +140,17 @@ export async function update(
       data: transaction,
     });
   } catch (error) {
-    console.error("Update transaction error:", error);
+    if (error instanceof InvalidTransactionError) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error(
+      "Update transaction error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,
@@ -141,9 +166,10 @@ export async function remove(
 ) {
   try {
     const userId = req.user?.id;
+
     const transactionId = Array.isArray(req.params.id)
-    ? req.params.id[0]
-    : req.params.id;
+      ? req.params.id[0]
+      : req.params.id;
 
     if (!userId) {
       return res.status(401).json({
@@ -176,7 +202,10 @@ export async function remove(
       message: "Transaksi berhasil dihapus.",
     });
   } catch (error) {
-    console.error("Delete transaction error:", error);
+    console.error(
+      "Delete transaction error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,

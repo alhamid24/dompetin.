@@ -1,15 +1,50 @@
 
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
+
 import {
   registerUser,
   loginUser,
   getAuthenticatedUser,
+  AuthServiceError,
 } from "../services/auth.service";
+
+// MEMERIKSA FORMAT BODY REQUEST
+function isValidRequestBody(
+  body: unknown
+): body is Record<string, unknown> {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    !Array.isArray(body)
+  );
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
 
 // REGISTRASI
 export async function register(req: Request, res: Response) {
   try {
+    if (!isValidRequestBody(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Format permintaan tidak valid.",
+      });
+    }
+
     const { name, email, password } = req.body;
+
+    if (
+      !isString(name) ||
+      !isString(email) ||
+      !isString(password)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Nama, email, dan password harus berupa teks.",
+      });
+    }
 
     const result = await registerUser({
       name,
@@ -23,27 +58,20 @@ export async function register(req: Request, res: Response) {
       data: result,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Terjadi kesalahan.";
+    if (error instanceof AuthServiceError) {
+      const statusCode =
+        error.code === "EMAIL_EXISTS" ? 409 : 400;
 
-    if (message.includes("Email sudah terdaftar")) {
-      return res.status(409).json({
+      return res.status(statusCode).json({
         success: false,
-        message,
+        message: error.message,
       });
     }
 
-    if (
-      message.includes("wajib diisi") ||
-      message.includes("minimal")
-    ) {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
-    }
-
-    console.error("Register error:", error);
+    console.error(
+      "Register error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,
@@ -55,7 +83,21 @@ export async function register(req: Request, res: Response) {
 // LOGIN
 export async function login(req: Request, res: Response) {
   try {
+    if (!isValidRequestBody(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Format permintaan tidak valid.",
+      });
+    }
+
     const { email, password } = req.body;
+
+    if (!isString(email) || !isString(password)) {
+      return res.status(400).json({
+        success: false,
+        message: "Email dan password harus berupa teks.",
+      });
+    }
 
     const result = await loginUser({
       email,
@@ -68,24 +110,20 @@ export async function login(req: Request, res: Response) {
       data: result,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Terjadi kesalahan.";
+    if (error instanceof AuthServiceError) {
+      const statusCode =
+        error.code === "INVALID_CREDENTIALS" ? 401 : 400;
 
-    if (message === "Email atau password salah") {
-      return res.status(401).json({
+      return res.status(statusCode).json({
         success: false,
-        message,
+        message: error.message,
       });
     }
 
-    if (message.includes("wajib diisi")) {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
-    }
-
-    console.error("Login error:", error);
+    console.error(
+      "Login error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,
@@ -123,7 +161,10 @@ export async function getMe(req: Request, res: Response) {
       },
     });
   } catch (error) {
-    console.error("Get user error:", error);
+    console.error(
+      "Get user error:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
 
     return res.status(500).json({
       success: false,

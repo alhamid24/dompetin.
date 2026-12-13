@@ -3,27 +3,64 @@ import bcrypt from "bcryptjs";
 import jwt, { type SignOptions } from "jsonwebtoken";
 
 import { pool } from "../config/database";
-import {
+
+import type {
   RegisterInput,
   LoginInput,
   AuthUser,
   AuthResponse,
 } from "../types/auth.types";
 
+// JENIS ERROR AUTENTIKASI
+export type AuthErrorCode =
+  | "VALIDATION_ERROR"
+  | "EMAIL_EXISTS"
+  | "INVALID_CREDENTIALS";
+
+export class AuthServiceError extends Error {
+  constructor(
+    public readonly code: AuthErrorCode,
+    message: string
+  ) {
+    super(message);
+    this.name = "AuthServiceError";
+  }
+}
+
+// VALIDASI JWT SECRET
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
 
-  if (!secret) {
-    throw new Error("JWT_SECRET belum dikonfigurasi di .env");
+  if (!secret || Buffer.byteLength(secret, "utf8") < 32) {
+    throw new Error(
+      "JWT_SECRET harus tersedia dan minimal 32 byte."
+    );
   }
 
   return secret;
 }
 
-const JWT_SECRET: string = getJwtSecret();
+const JWT_SECRET = getJwtSecret();
 
 const JWT_EXPIRES_IN: SignOptions["expiresIn"] =
   (process.env.JWT_EXPIRES_IN || "1d") as SignOptions["expiresIn"];
+
+// PEMERIKSAAN UNIQUE INDEX EMAIL
+function isDuplicateEmailError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const databaseError = error as {
+    code?: unknown;
+    constraint?: unknown;
+  };
+
+  return (
+    databaseError.code === "23505" &&
+    databaseError.constraint === "users_email_unique"
+  );
+}
 
 // REGISTRASI
 export async function registerUser(
@@ -33,40 +70,58 @@ export async function registerUser(
   const email = input.email.trim().toLowerCase();
 
   if (!name || !email || !input.password) {
-    throw new Error("Nama, email, dan password wajib diisi");
+    throw new AuthServiceError(
+      "VALIDATION_ERROR",
+      "Nama, email, dan password wajib diisi."
+    );
   }
 
   if (input.password.length < 8) {
-    throw new Error("Password minimal 8 karakter");
+    throw new AuthServiceError(
+      "VALIDATION_ERROR",
+      "Password minimal 8 karakter."
+    );
   }
 
-  const existingUser = await pool.query(
-    "SELECT id FROM users WHERE LOWER(email) = $1",
-    [email]
-  );
-
-  if (existingUser.rows.length > 0) {
-    throw new Error("Email sudah terdaftar");
+  if (Buffer.byteLength(input.password, "utf8") > 72) {
+    throw new AuthServiceError(
+      "VALIDATION_ERROR",
+      "Password maksimal 72 byte."
+    );
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);
 
-  const result = await pool.query(
-    `INSERT INTO users (name, email, password_hash)
-     VALUES ($1, $2, $3)
-     RETURNING id, name, email`,
-    [name, email, passwordHash]
-  );
+  try {
+    const result = await pool.query(
+      `INSERT INTO users (name, email, password_hash)
+       VALUES ($1, $2, $3)
+       RETURNING id, name, email`,
+      [name, email, passwordHash]
+    );
 
-  const user: AuthUser = result.rows[0];
+    const user: AuthUser = result.rows[0];
 
-  const token = jwt.sign(
-    { id: user.id },
-    JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
-  );
+    const token = jwt.sign(
+      { id: user.id },
+      JWT_SECRET,
+      {
+        algorithm: "HS256",
+        expiresIn: JWT_EXPIRES_IN,
+      }
+    );
 
-  return { user, token };
+    return { user, token };
+  } catch (error) {
+    if (isDuplicateEmailError(error)) {
+      throw new AuthServiceError(
+        "EMAIL_EXISTS",
+        "Email sudah terdaftar."
+      );
+    }
+
+    throw error;
+  }
 }
 
 // LOGIN
@@ -74,6 +129,20 @@ export async function loginUser(
   input: LoginInput
 ): Promise<AuthResponse> {
   const email = input.email.trim().toLowerCase();
+
+  if (!email || !input.password) {
+    throw new AuthServiceError(
+      "VALIDATION_ERROR",
+      "Email dan password wajib diisi."
+    );
+  }
+
+  if (Buffer.byteLength(input.password, "utf8") > 72) {
+    throw new AuthServiceError(
+      "INVALID_CREDENTIALS",
+      "Email atau password salah."
+    );
+  }
 
   const result = await pool.query(
     `SELECT id, name, email, password_hash
@@ -83,7 +152,10 @@ export async function loginUser(
   );
 
   if (result.rows.length === 0) {
-    throw new Error("Email atau password salah");
+    throw new AuthServiceError(
+      "INVALID_CREDENTIALS",
+      "Email atau password salah."
+    );
   }
 
   const databaseUser = result.rows[0];
@@ -94,7 +166,10 @@ export async function loginUser(
   );
 
   if (!passwordMatch) {
-    throw new Error("Email atau password salah");
+    throw new AuthServiceError(
+      "INVALID_CREDENTIALS",
+      "Email atau password salah."
+    );
   }
 
   const user: AuthUser = {
@@ -106,7 +181,10 @@ export async function loginUser(
   const token = jwt.sign(
     { id: user.id },
     JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
+    {
+      algorithm: "HS256",
+      expiresIn: JWT_EXPIRES_IN,
+    }
   );
 
   return { user, token };

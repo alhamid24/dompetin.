@@ -4,7 +4,17 @@ import "dotenv/config";
 import app from "./app";
 import { testDatabaseConnection } from "./config/database";
 
-const PORT = Number(process.env.PORT) || 3000;
+const parsedPort = Number(process.env.PORT || 3000);
+
+if (
+  !Number.isInteger(parsedPort) ||
+  parsedPort < 1 ||
+  parsedPort > 65535
+) {
+  throw new Error("PORT harus berupa angka antara 1 sampai 65535.");
+}
+
+const PORT = parsedPort;
 
 async function startServer() {
   try {
@@ -22,7 +32,7 @@ async function startServer() {
     });
 
     server.on("error", (error) => {
-      console.error("Server mengalami error:", error);
+      console.error("Server mengalami error:", error.message);
       process.exit(1);
     });
   } catch (error) {

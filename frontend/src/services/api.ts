@@ -7,6 +7,16 @@ if (!API_URL) {
   );
 }
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 type ApiRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   token?: string;
@@ -50,19 +60,30 @@ export async function apiRequest<T>(
   try {
     result = await response.json();
   } catch {
+    if (!response.ok) {
+      throw new ApiError(
+        response.status,
+        `Permintaan gagal dengan status ${response.status}.`
+      );
+    }
+
     throw new Error("Server mengirim respons yang tidak valid.");
   }
 
-  if (!response.ok) {
-    const errorData = result as { message?: unknown };
+if (!response.ok) {
+  let message = `Permintaan gagal dengan status ${response.status}.`;
 
-    const message =
-      typeof errorData?.message === "string"
-        ? errorData.message
-        : `Permintaan gagal dengan status ${response.status}.`;
-
-    throw new Error(message);
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    "message" in result &&
+    typeof result.message === "string"
+  ) {
+    message = result.message;
   }
+
+  throw new ApiError(response.status, message);
+}
 
   return result as T;
 }

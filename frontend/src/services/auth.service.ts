@@ -40,6 +40,15 @@ interface LoginInput {
   password: string;
 }
 
+// Memeriksa format dasar JWT.
+function isValidToken(token: unknown): token is string {
+  return (
+    typeof token === "string" &&
+    token.length > 0 &&
+    token.split(".").length === 3
+  );
+}
+
 // REGISTRASI
 export async function registerUser(
   input: RegisterInput
@@ -51,6 +60,10 @@ export async function registerUser(
       body: input,
     }
   );
+
+  if (!isValidToken(result.data?.token)) {
+    throw new Error("Token autentikasi dari server tidak valid.");
+  }
 
   await SecureStore.setItemAsync(TOKEN_KEY, result.data.token);
 
@@ -68,6 +81,10 @@ export async function loginUser(
       body: input,
     }
   );
+
+  if (!isValidToken(result.data?.token)) {
+    throw new Error("Token autentikasi dari server tidak valid.");
+  }
 
   await SecureStore.setItemAsync(TOKEN_KEY, result.data.token);
 

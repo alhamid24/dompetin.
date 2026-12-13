@@ -16,6 +16,7 @@ import {
   getCurrentUser,
 } from "../services/auth.service";
 
+import { ApiError } from "../services/api";
 import { useProfile } from "./ProfileContext";
 
 type RegisterInput = {
@@ -41,6 +42,7 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const USER_STORAGE_KEY = "@dompetin_auth_user";
+const DEFAULT_PROFILE_NAME = "Pengguna Dompetin";
 
 export function AuthProvider({
   children,
@@ -50,46 +52,104 @@ export function AuthProvider({
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
 
-  const { updateName } = useProfile();
+  const { updateName, resetName } = useProfile();
 
   useEffect(() => {
+    let isMounted = true;
+
     async function restoreSession() {
-    try {
+      try {
         const token = await getAuthToken();
 
         if (!token) {
-        await AsyncStorage.removeItem(USER_STORAGE_KEY);
-        setUser(null);
-        return;
+          await AsyncStorage.removeItem(USER_STORAGE_KEY);
+          await resetName();
+
+          if (isMounted) {
+            setUser(null);
+          }
+
+          return;
         }
 
-        // Validasi token langsung ke backend
-        const currentUser = await getCurrentUser(token);
+        try {
+          const currentUser = await getCurrentUser(token);
 
-        // Simpan data terbaru dari server
-        await AsyncStorage.setItem(
-        USER_STORAGE_KEY,
-        JSON.stringify(currentUser)
-        );
+          await AsyncStorage.setItem(
+            USER_STORAGE_KEY,
+            JSON.stringify(currentUser)
+          );
 
-        setUser(currentUser);
-        await updateName(currentUser.name);
+          await updateName(currentUser.name);
 
-    } catch (error) {
-        console.log("Sesi tidak valid:", error);
+          if (isMounted) {
+            setUser(currentUser);
+          }
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            await logoutUser();
+            await AsyncStorage.removeItem(USER_STORAGE_KEY);
+            await resetName();
 
-        // Hapus sesi jika token tidak valid
-        await logoutUser();
-        await AsyncStorage.removeItem(USER_STORAGE_KEY);
-        setUser(null);
+            if (isMounted) {
+              setUser(null);
+            }
 
-    } finally {
-        setIsAuthLoading(false);
-    }
+            return;
+          }
+
+          // Jika server atau jaringan bermasalah,
+          // coba gunakan data akun terakhir yang tersimpan.
+          const savedUser = await AsyncStorage.getItem(USER_STORAGE_KEY);
+
+          if (savedUser) {
+            const parsedUser: unknown = JSON.parse(savedUser);
+
+            if (
+              typeof parsedUser === "object" &&
+              parsedUser !== null &&
+              "id" in parsedUser &&
+              "name" in parsedUser &&
+              "email" in parsedUser &&
+              typeof parsedUser.id === "string" &&
+              typeof parsedUser.name === "string" &&
+              typeof parsedUser.email === "string"
+            ) {
+              await updateName(parsedUser.name);
+
+              if (isMounted) {
+                setUser(parsedUser as AuthUser);
+              }
+
+              return;
+            }
+          }
+
+          if (isMounted) {
+            setUser(null);
+          }
+
+          await resetName();
+        }
+      } catch (error) {
+        console.log("Gagal memulihkan sesi:", error);
+
+        if (isMounted) {
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsAuthLoading(false);
+        }
+      }
     }
 
     restoreSession();
-  }, []);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [resetName, updateName]);
 
   async function saveSession(authUser: AuthUser) {
     await AsyncStorage.setItem(
@@ -112,9 +172,13 @@ export function AuthProvider({
   }
 
   async function signOut() {
-    await logoutUser();
-    await AsyncStorage.removeItem(USER_STORAGE_KEY);
-    setUser(null);
+    try {
+      await logoutUser();
+    } finally {
+      await AsyncStorage.removeItem(USER_STORAGE_KEY);
+      setUser(null);
+      await resetName();
+    }
   }
 
   return (

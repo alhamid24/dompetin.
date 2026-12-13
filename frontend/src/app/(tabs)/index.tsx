@@ -1,12 +1,15 @@
 import { StatusBar } from "expo-status-bar";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { useAuth } from "../../context/AuthContext";
+
 import { useTheme } from "../../context/ThemeContext";
 import { useTransactions } from "../../context/TransactionContext";
 
 export default function DashboardScreen() {
   const { transactions } = useTransactions();
   const { theme } = useTheme();
+  const { user } = useAuth();
 
   const isDark = theme === "dark";
 
@@ -65,13 +68,15 @@ export default function DashboardScreen() {
         <View style={styles.header}>
           <View>
             <Text style={styles.brand}>Dompetin.</Text>
-            <Text style={styles.greeting}>Halo, Hamid! 👋</Text>
+            <Text style={styles.greeting}>
+              Halo, {user?.name || "Pengguna"}! 👋
+            </Text>
             <Text style={styles.subtitle}>Yuk, cek kondisi keuanganmu.</Text>
           </View>
 
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>H</Text>
-          </View>
+          <Text style={styles.avatarText}>
+            {(user?.name || "P").charAt(0).toUpperCase()}
+          </Text>
         </View>
 
         {/* Balance Card */}

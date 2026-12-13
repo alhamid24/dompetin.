@@ -15,10 +15,17 @@ import {
   remove,
 } from "../controllers/transaction.controller";
 
+import {
+  transactionLimiter,
+} from "../middleware/rate-limit.middleware";
+
 const router = Router();
 
 // Semua endpoint transaksi wajib menggunakan JWT
 router.use(authenticateToken);
+
+// Rate limiting untuk transaksi
+router.use(transactionLimiter);
 
 // CREATE
 router.post("/", validateCreateTransaction, create);

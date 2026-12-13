@@ -10,10 +10,8 @@ if (!connectionString) {
 export const pool = new Pool({
   connectionString,
 
-  ssl: {
-    rejectUnauthorized: false,
-  },
-
+  // Pengaturan koneksi database.
+  // Konfigurasi TLS mengikuti connection string dari Neon.
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,
@@ -21,7 +19,7 @@ export const pool = new Pool({
 
 // Menangani error pada koneksi yang sedang idle.
 pool.on("error", (error) => {
-  console.error("Unexpected PostgreSQL pool error:", error);
+  console.error("Unexpected PostgreSQL pool error:", error.message);
 });
 
 export async function testDatabaseConnection(): Promise<boolean> {
@@ -33,7 +31,10 @@ export async function testDatabaseConnection(): Promise<boolean> {
 
     return true;
   } catch (error) {
-    console.error("Koneksi PostgreSQL gagal:", error);
+    console.error(
+      "Koneksi PostgreSQL gagal:",
+      error instanceof Error ? error.message : "Unknown database error"
+    );
     return false;
   }
 }
