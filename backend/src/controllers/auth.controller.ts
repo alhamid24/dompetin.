@@ -1,5 +1,6 @@
 
 import type { Request, Response } from "express";
+import type { AuthenticatedRequest } from "../types/authenticated-request";
 
 import {
   registerUser,
@@ -133,7 +134,10 @@ export async function login(req: Request, res: Response) {
 }
 
 // VALIDASI SESI
-export async function getMe(req: Request, res: Response) {
+export async function getMe(
+  req: AuthenticatedRequest,
+  res: Response
+) {
   try {
     const userId = req.user?.id;
 

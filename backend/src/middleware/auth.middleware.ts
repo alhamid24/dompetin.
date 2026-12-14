@@ -1,6 +1,6 @@
-
-import type { Request, Response, NextFunction } from "express";
+import type { Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import type { AuthenticatedRequest } from "../types/authenticated-request";
 
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -15,10 +15,10 @@ function getJwtSecret(): string {
 }
 
 export function authenticateToken(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-) {
+)  {
   try {
     const authHeader = req.headers.authorization;
 

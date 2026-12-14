@@ -1,5 +1,6 @@
 
-import type { Request, Response } from "express";
+import type { Response } from "express";
+import type { AuthenticatedRequest } from "../types/authenticated-request";
 
 import {
   createTransaction,
@@ -16,7 +17,7 @@ import type {
 
 // CREATE
 export async function create(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) {
   try {
@@ -60,7 +61,7 @@ export async function create(
 
 // READ
 export async function getAll(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) {
   try {
@@ -95,7 +96,7 @@ export async function getAll(
 
 // UPDATE
 export async function update(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) {
   try {
@@ -161,7 +162,7 @@ export async function update(
 
 // DELETE
 export async function remove(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) {
   try {
